@@ -37,12 +37,13 @@ export default function SaveResultsPrompt({ profile, onSaved }) {
     setSaving(true);
     setError('');
     try {
-      const update = {
+      const res = await base44.functions.invoke('save-profile-identity', {
+        profileId: profile.id,
         name: name.trim(),
         email: signedInEmail || email.trim()
-      };
-      await base44.entities.SkinProfile.update(profile.id, update);
-      onSaved(update);
+      });
+      const data = res?.data ?? res;
+      onSaved({ name: data?.name || name.trim(), email: data?.email || (signedInEmail || email.trim()) });
     } catch (e) {
       setError('Could not save. Please try again.');
     }

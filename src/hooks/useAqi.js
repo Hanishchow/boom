@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
+import { base44 } from '@/api/base44Client';
 
 /**
  * useAqi — fetches real-time air quality data for the user's location.
@@ -10,7 +11,8 @@ import { useState, useEffect, useCallback } from 'react';
  * Falls back gracefully: if geolocation is denied or the API fails,
  * returns nulls and does not block the analysis flow.
  *
- * Requires VITE_OWM_API_KEY environment variable (OpenWeatherMap API key).
+ * Uses the server-side `get-aqi` backend function so the OpenWeatherMap API key
+ * never reaches the browser.
  */
 
 const AQI_LABELS = {
@@ -27,33 +29,17 @@ export function useAqi(storedLatLon = null) {
   const [error, setError] = useState(null);
 
   const fetchAqi = useCallback(async (lat, lon) => {
-    const apiKey = import.meta.env?.VITE_OWM_API_KEY;
-    if (!apiKey) {
-      // No API key — graceful fallback, do not block
-      setAqiData(null);
-      return null;
-    }
     setLoading(true);
     try {
-      const res = await fetch(
-        `https://api.openweathermap.org/data/2.5/air_pollution?lat=${lat}&lon=${lon}&appid=${apiKey}`
-      );
-      if (!res.ok) throw new Error(`AQI API returned ${res.status}`);
-      const json = await res.json();
-      const item = json?.list?.[0];
-      if (!item) throw new Error('No AQI data in response');
-
-      const aqi_index = item.main?.aqi ?? null;
-      const pm25 = item.components?.pm2_5 ?? null;
-      const pm10 = item.components?.pm10 ?? null;
-      const no2 = item.components?.no2 ?? null;
-
+      const res = await base44.functions.invoke('get-aqi', { lat, lon });
+      const data = res?.data ?? res;
+      if (!data || data.aqi_index == null) throw new Error('No AQI data');
+      const aqi_index = data.aqi_index;
       const badge = aqi_index ? AQI_LABELS[aqi_index] : null;
-
-      const data = { aqi_index, pm25, pm10, no2, badge };
-      setAqiData(data);
+      const aqiData = { aqi_index, pm25: data.pm25, pm10: data.pm10, no2: data.no2, badge };
+      setAqiData(aqiData);
       setError(null);
-      return data;
+      return aqiData;
     } catch (e) {
       // Graceful fallback — set nulls, don't block analysis
       setAqiData(null);

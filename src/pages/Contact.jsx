@@ -1,17 +1,32 @@
 import React, { useState } from 'react';
-import { Mail, Instagram, Send } from 'lucide-react';
+import { base44 } from '@/api/base44Client';
+import { Mail, Instagram, Send, Loader2 } from 'lucide-react';
 
 export default function Contact() {
-  const [form, setForm] = useState({ name: '', email: '', message: '' });
-  const [sent, setSent] = useState(false);
+  const [form, setForm] = useState({ name: '', email: '', message: '', website: '' });
+  const [status, setStatus] = useState('idle'); // idle | sending | sent | error
+  const [error, setError] = useState('');
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    // Opens default mail client with pre-filled body
-    const subject = encodeURIComponent(`Message from ${form.name}`);
-    const body = encodeURIComponent(`Name: ${form.name}\nEmail: ${form.email}\n\n${form.message}`);
-    window.location.href = `mailto:celureskincareai@gmail.com?subject=${subject}&body=${body}`;
-    setSent(true);
+    // Honeypot: bots fill the hidden website field — silently accept and do nothing.
+    if (form.website) { setStatus('sent'); return; }
+
+    setStatus('sending');
+    setError('');
+    try {
+      const res = await base44.functions.invoke('contact-submit', {
+        name: form.name.trim(),
+        email: form.email.trim(),
+        message: form.message.trim()
+      });
+      const data = res?.data ?? res;
+      if (data?.error) throw new Error(data.error);
+      setStatus('sent');
+    } catch (err) {
+      setError(err?.message || 'Could not send your message right now.');
+      setStatus('error');
+    }
   };
 
   return (
@@ -43,22 +58,28 @@ export default function Contact() {
         {/* Contact form */}
         <div className="bg-gray-900 border border-gray-800 rounded-2xl p-5">
           <p className="text-white font-semibold mb-4">Send a Message</p>
-          {sent ? (
+          {status === 'sent' ? (
             <div className="flex items-center gap-2 text-green-400 text-sm py-4">
               <Send className="w-4 h-4" />
-              Opening your mail app… thanks for reaching out!
+              Thanks for reaching out — we'll get back to you soon.
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="space-y-3">
-              <input required placeholder="Your name" value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))}
+              <input required maxLength={60} placeholder="Your name" value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))}
                 className="w-full bg-gray-800 border border-gray-700 rounded-xl px-4 py-2.5 text-white text-sm placeholder-gray-500 focus:outline-none focus:border-pink-500" />
-              <input required type="email" placeholder="Your email" value={form.email} onChange={e => setForm(f => ({ ...f, email: e.target.value }))}
+              <input required type="email" maxLength={120} placeholder="Your email" value={form.email} onChange={e => setForm(f => ({ ...f, email: e.target.value }))}
                 className="w-full bg-gray-800 border border-gray-700 rounded-xl px-4 py-2.5 text-white text-sm placeholder-gray-500 focus:outline-none focus:border-pink-500" />
-              <textarea required rows={4} placeholder="Your message" value={form.message} onChange={e => setForm(f => ({ ...f, message: e.target.value }))}
+              <textarea required rows={4} maxLength={2000} placeholder="Your message" value={form.message} onChange={e => setForm(f => ({ ...f, message: e.target.value }))}
                 className="w-full bg-gray-800 border border-gray-700 rounded-xl px-4 py-2.5 text-white text-sm placeholder-gray-500 focus:outline-none focus:border-pink-500 resize-none" />
-              <button type="submit"
-                className="w-full bg-pink-500 hover:bg-pink-600 text-white font-semibold py-2.5 rounded-xl transition-colors text-sm">
-                Send Message
+              {/* Honeypot — hidden from humans */}
+              <input type="text" tabIndex={-1} autoComplete="off" value={form.website} onChange={e => setForm(f => ({ ...f, website: e.target.value }))}
+                className="hidden" aria-hidden="true" />
+              {status === 'error' && error && (
+                <p className="text-red-400 text-xs">{error}</p>
+              )}
+              <button type="submit" disabled={status === 'sending'}
+                className="w-full bg-pink-500 hover:bg-pink-600 disabled:opacity-50 text-white font-semibold py-2.5 rounded-xl transition-colors text-sm flex items-center justify-center gap-2">
+                {status === 'sending' ? <><Loader2 className="w-4 h-4 animate-spin" /> Sending...</> : 'Send Message'}
               </button>
             </form>
           )}

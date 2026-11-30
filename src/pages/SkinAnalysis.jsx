@@ -245,24 +245,7 @@ export default function SkinAnalysis() {
       // Save to database — non-critical, should not block navigation
       let savedProfileId = null;
       try {
-        const savedProfile = await base44.entities.SkinProfile.create(profileData);
-        savedProfileId = savedProfile.id;
-
-        await base44.entities.SkincareRoutine.create({
-          profile_id: savedProfile.id,
-          ...routine,
-          generated_date: new Date().toISOString().split('T')[0]
-        });
-
-        for (const product of products) {
-          await base44.entities.ProductRecommendation.create({
-            profile_id: savedProfile.id,
-            ...product
-          });
-        }
-
-        await base44.entities.AnalysisHistory.create({
-          profile_id: savedProfile.id,
+        const historyData = {
           analysis_type: frontImageUrl ? 'combined' : 'questionnaire',
           skin_type_detected: skinProfile.ai_adjusted_skin_type,
           concerns_detected: (skinProfile.ai_detected_concerns || []).map(c => ({
@@ -277,9 +260,17 @@ export default function SkinAnalysis() {
             skinProfile.climate_zone ? `Climate: ${skinProfile.climate_zone}` : ''
           ].filter(Boolean).join(' | '),
           image_url: frontImageUrl || ''
-        });
+        };
 
-        // Mark onboarding complete for this user
+        const saveRes = await base44.functions.invoke('save-scan', {
+          profileData,
+          routine,
+          products,
+          historyData
+        });
+        const saveData = saveRes?.data ?? saveRes;
+        savedProfileId = saveData?.profileId || null;
+
         try {
           const currentUser = await base44.auth.me();
           const userName = currentUser?.full_name || currentUser?.email || '';
@@ -287,7 +278,9 @@ export default function SkinAnalysis() {
           localStorage.setItem('currentProfileName', userName);
         } catch (e) {}
 
-        await logAuditEvent({ action: 'profile_created', resourceType: 'SkinProfile', resourceId: savedProfile.id, success: true });
+        if (savedProfileId) {
+          await logAuditEvent({ action: 'profile_created', resourceType: 'SkinProfile', resourceId: savedProfileId, success: true });
+        }
       } catch (saveErr) {
         console.error('Profile save failed, continuing to analysis:', saveErr);
       }
