@@ -102,7 +102,7 @@ export default function Selfies() {
             {withSelfies.map(profile => (
               <div key={profile.id} className="bg-gray-900 border border-gray-800 rounded-2xl p-4">
                 {/* User tag */}
-                <p className="text-pink-400 text-xs font-mono mb-0.5">{profile.email || profile.created_by}</p>
+                <p className="text-pink-400 text-xs font-mono mb-0.5">{profile.name || '(no name)'}</p>
                 <p className="text-white text-sm font-medium mb-3">{profile.name || '(no name)'}</p>
 
                 {/* 3 selfie thumbnails inline */}

@@ -1,6 +1,7 @@
 import { base44 } from '@/api/base44Client';
 
-// Rule set: Acne Severity Triage Guide (uploaded reference file)
+// Rule set: Acne Severity Triage Guide (reference text; the LLM call now runs
+// server-side in the `triage-severity` backend function).
 export const TRIAGE_GUIDE_TEXT = `# Acne Severity Triage Guide
 Purpose: after a face scan, classify acne into exactly one tier so the app routes the user down ONE path only.
 
@@ -35,24 +36,10 @@ Classify as SEVERE if ANY of these are visible:
 ## Required output format
 { condition, severity_tier, lesion_estimate, key_findings, affected_zones, confidence }`;
 
-const SCHEMA = {
-  type: 'object',
-  properties: {
-    condition: { type: 'string' },
-    severity_tier: { type: 'string', enum: ['mild', 'moderate', 'severe'] },
-    lesion_estimate: { type: 'number' },
-    key_findings: { type: 'array', items: { type: 'string' } },
-    affected_zones: { type: 'array', items: { type: 'string' } },
-    topics_to_discuss: { type: 'array', items: { type: 'string' } },
-    confidence: { type: 'number' }
-  },
-  required: ['severity_tier']
-};
-
 /**
- * Classify acne severity using the triage guide as the rule set.
- * Uses the LLM with the front scan image when available; otherwise falls back
- * to deriving a tier from the detected concerns.
+ * Classify acne severity via the authenticated `triage-severity` backend
+ * function (which calls the LLM server-side). Falls back to deriving a tier
+ * from the detected concerns if the backend call is unavailable.
  *
  * @param {Object} params
  * @param {string} [params.frontImageSignedUrl] - signed URL of the front scan photo
@@ -63,19 +50,12 @@ const SCHEMA = {
 export async function classifyAcneSeverity({ frontImageSignedUrl, detectedConcerns = [], questionnaireData = null }) {
   if (frontImageSignedUrl) {
     try {
-      const prompt = `You are an acne severity triage assistant. Look at the attached face photo and classify the acne into exactly one tier: mild, moderate, or severe. Use ONLY the rules in the TRIAGE GUIDE below. When unsure between moderate and severe, choose SEVERE (be conservative). Return only the JSON object.
-
-TRIAGE GUIDE:
-${TRIAGE_GUIDE_TEXT}
-
-User-reported skin concerns: ${JSON.stringify((questionnaireData?.concerns) || [])}`;
-
-      const result = await base44.integrations.Core.InvokeLLM({
-        prompt,
-        file_urls: [frontImageSignedUrl],
-        response_json_schema: SCHEMA
+      const res = await base44.functions.invoke('triage-severity', {
+        frontImageSignedUrl,
+        detectedConcerns,
+        questionnaireData
       });
-
+      const result = res?.data ?? res;
       if (result?.severity_tier) {
         return {
           severity_tier: result.severity_tier,
@@ -88,7 +68,7 @@ User-reported skin concerns: ${JSON.stringify((questionnaireData?.concerns) || [
         };
       }
     } catch (err) {
-      console.warn('Severity LLM classification failed, using fallback:', err);
+      console.warn('Severity triage backend failed, using fallback:', err);
     }
   }
   return deriveFromConcerns(detectedConcerns, questionnaireData);

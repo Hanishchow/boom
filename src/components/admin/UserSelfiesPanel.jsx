@@ -94,13 +94,13 @@ function Lightbox({ src, alt, onClose }) {
 
 function UserRow({ profile, onExpand }) {
   const hasAny = profile.front_image_url || profile.right_image_url || profile.left_image_url;
-  const email = profile.email || profile.created_by || '—';
+  const displayName = profile.name || '(no name)';
 
   return (
     <div className="bg-gray-950 border border-gray-800 rounded-2xl p-4">
       {/* Email tag — primary identifier */}
       <div className="mb-3 pb-3 border-b border-gray-800">
-        <p className="text-pink-400 text-xs font-mono font-semibold mb-0.5">{email}</p>
+        <p className="text-pink-400 text-xs font-mono font-semibold mb-0.5">{displayName}</p>
         <p className="text-white text-sm font-medium">{profile.name || '(no name)'}</p>
         <div className="flex flex-wrap gap-1 mt-1">
           {profile.age_group && (
@@ -124,7 +124,7 @@ function UserRow({ profile, onExpand }) {
           {ANGLES.map(({ key, label }) => (
             <div key={key}>
               <p className="text-gray-500 text-xs text-center mb-1">{label}</p>
-              <SignedImage fileUri={profile[key]} alt={`${email} — ${label}`} onClick={onExpand} />
+              <SignedImage fileUri={profile[key]} alt={`${displayName} — ${label}`} onClick={onExpand} />
             </div>
           ))}
         </div>
@@ -161,7 +161,6 @@ export default function UserSelfiesPanel() {
       result = result.filter(p =>
         (p.name || '').toLowerCase().includes(q) ||
         (p.email || '').toLowerCase().includes(q) ||
-        (p.created_by || '').toLowerCase().includes(q) ||
         (p.user_id || '').toLowerCase().includes(q)
       );
     }

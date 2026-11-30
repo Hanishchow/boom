@@ -117,7 +117,7 @@ function UserSelfieCard({ profile, onExpand }) {
       {/* User info */}
       <div className="mb-3">
         <p className="text-white font-semibold text-sm">{profile.name || '(unnamed)'}</p>
-        <p className="text-gray-400 text-xs">{profile.email || profile.created_by}</p>
+        <p className="text-gray-400 text-xs">{profile.name || '(no name)'}</p>
         <div className="flex flex-wrap gap-1 mt-1.5">
           {profile.age_group && (
             <span className="px-2 py-0.5 bg-gray-800 rounded-full text-xs text-gray-300">
@@ -212,7 +212,6 @@ export default function AdminSelfies() {
       result = result.filter(p =>
         (p.name || '').toLowerCase().includes(q) ||
         (p.email || '').toLowerCase().includes(q) ||
-        (p.created_by || '').toLowerCase().includes(q) ||
         (p.user_id || '').toLowerCase().includes(q)
       );
     }
