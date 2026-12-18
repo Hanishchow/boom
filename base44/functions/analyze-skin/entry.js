@@ -4,6 +4,8 @@ const CLAUDE_API = 'https://api.anthropic.com/v1/messages';
 const RATE_LIMIT_MAX = 3;
 const RATE_LIMIT_WINDOW_MS = 60 * 60 * 1000;
 const MAX_IMAGE_SIZE_BYTES = 10 * 1024 * 1024;
+const GLOBAL_DAILY_CAP = Number(Deno.env.get('GLOBAL_DAILY_CAP') || 500);
+const CLAUDE_MODEL = Deno.env.get('CLAUDE_MODEL') || 'claude-sonnet-5-5';
 
 const rateLimitMap = new Map();
 
@@ -36,7 +38,7 @@ Deno.serve(async (req) => {
     // Hard caps (DB-backed, accurate): 3 completed scans/user/day, GLOBAL_DAILY_CAP total/day
     const dayStart = new Date(); dayStart.setUTCHours(0, 0, 0, 0);
     const dayIso = dayStart.toISOString();
-    const userScansToday = await base44.entities.AnalysisHistory.count({ created_date: { $gte: dayIso } });
+    const userScansToday = await base44.entities.AnalysisHistory.count({ created_by: user.email, created_date: { $gte: dayIso } });
     if (userScansToday >= 3) {
       return jsonResponse({ error: 'Daily scan limit reached (3 per day).' }, 429);
     }
@@ -73,7 +75,7 @@ Deno.serve(async (req) => {
 
   } catch (error) {
     console.error(`[analyze-skin] Error: ${error.message}`);
-    return jsonResponse({ error: error.message, analysis: null }, 500);
+    return jsonResponse({ error: 'Analysis unavailable. Please try again.', analysis: null }, 500);
   }
 });
 
@@ -90,7 +92,9 @@ function corsHeaders(req) {
     'https://app.base44.com',
     'https://www.base44.com',
     '',
-    'null'
+    'null',
+    // Extra origins (e.g. the Vercel frontend), comma-separated in the ALLOWED_ORIGINS secret
+    ...(Deno.env.get('ALLOWED_ORIGINS') || '').split(',').map(o => o.trim()).filter(Boolean)
   ];
 
   const allowOrigin = ALLOWED_ORIGINS.includes(origin) || origin.endsWith('.base44.app')
@@ -273,7 +277,7 @@ async function callClaudeWithRetry(content, maxRetries = 3) {
           'anthropic-version': '2023-06-01'
         },
         body: JSON.stringify({
-          model: 'claude-sonnet-4-20250514',
+          model: CLAUDE_MODEL,
           max_tokens: 2000,
           messages: [{ role: 'user', content }]
         }),
