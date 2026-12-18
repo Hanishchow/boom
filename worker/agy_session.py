@@ -6,6 +6,8 @@ Two ways to talk to the Antigravity CLI (agy), picked with AGY_MODE:
           is a new user turn in the same chat. This is the "active listener".
   oneshot each scan is `agy -p ... --conversation <id>`, so it is still the same chat, but
           a new process per scan. Used as the fallback when the stream process will not stay up.
+  fresh   every scan is its own new chat: one `agy -p` call holding the guidelines and the scan.
+          No photo ever shares context with another user's. Slower, nothing to rotate.
 
 The chat is seeded with the guidelines and the casebook and rotated after ROTATE_AFTER
 scans or ROTATE_HOURS hours, so it never grows without limit and old scans age out.
@@ -62,6 +64,12 @@ class AgySession:
 
     def ask(self, prompt):
         """Send one scan turn; returns (reply_text, structured_or_None)."""
+        if self.mode == "fresh":
+            self.conversation_id = None
+            self.turns = 0
+            reply = self._turn_oneshot(self.seed_text + "\n\n---\n\n" + prompt, seed=False)
+            self.turns = 1
+            return reply
         self._ensure_chat()
         try:
             reply = self._turn(prompt)

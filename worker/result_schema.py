@@ -58,6 +58,20 @@ def validate(r, scan_id):
             return "triage.%s must be a list of strings" % k
     if t.get("confidence") is not None and not _is_num(t["confidence"], 0, 100):
         return "triage.confidence must be 0-100"
+    spots = r.get("spots")
+    if spots is not None:
+        if not isinstance(spots, list) or len(spots) > 200:
+            return "spots must be a list (max 200)"
+        for sp in spots:
+            if not isinstance(sp, dict) or not isinstance(sp.get("label"), str) or len(sp["label"]) > 60:
+                return "each spot needs a label string"
+            if not (_is_num(sp.get("x"), 0, 100) and _is_num(sp.get("y"), 0, 100)):
+                return "spot x and y must be percentages 0-100 of the image width and height"
+            if sp.get("severity") is not None and not _is_int(sp["severity"], 1, 3):
+                return "spot severity must be 1, 2 or 3"
+    fz = r.get("fitzpatrick")
+    if fz is not None and not _is_int(fz, 1, 6):
+        return "fitzpatrick must be an integer 1-6 or null"
     return None
 
 

@@ -83,6 +83,12 @@ class WorkerEndToEnd(unittest.TestCase):
         self.assertEqual([j["status"] for j in self.state.jobs], ["done", "done"])
         self.assertEqual(len({j["reader_meta"]["conversation_id"] for j in self.state.jobs}), 1)
 
+    def test_fresh_mode_gives_every_scan_its_own_chat(self):
+        self.queue(2)
+        self.run_worker(2, {"AGY_MODE": "fresh"})
+        self.assertEqual([j["status"] for j in self.state.jobs], ["done", "done"])
+        self.assertEqual(len({j["reader_meta"]["conversation_id"] for j in self.state.jobs}), 2)
+
     def test_invalid_answer_gets_one_correction(self):
         self.queue(1)
         self.run_worker(1, {"FAKE_AGY": "bad_then_good"})
