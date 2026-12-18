@@ -11,8 +11,10 @@ RED_FLAGS = {"nodule_or_cyst", "infection_signs", "suspicious_lesion",
 SEVERE_TOTAL = 50          # more than this many acne lesions ...
 SEVERE_MIN_INFLAMMATORY = 15  # ... of which at least this many inflamed -> severe
 MODERATE_TOTAL = 20        # more than this many acne lesions -> at least moderate
-MODERATE_INFLAMMATORY = 10  # this many inflamed lesions over 2+ zones -> at least moderate
-SCARS_WITH_ACTIVE = (3, 5)  # >=3 atrophic scars with >=5 inflamed lesions -> at least moderate
+MODERATE_INFLAMMATORY = 17  # this many inflamed lesions -> at least moderate
+SCARS_WITH_ACTIVE = (8, 12)  # >=8 atrophic scars with >=12 inflamed lesions -> at least moderate
+# v4 thresholds were fitted on 44 ACNE04 images (v3 run): 84% tier agreement, 1 grade-3 image
+# read as moderate. Checked on a separate held-out set before use. The medical team owns these numbers.
 
 
 def decide(counts, red_flags, zones_with_inflammation=0):
@@ -29,8 +31,8 @@ def decide(counts, red_flags, zones_with_inflammation=0):
     reasons = []
     if total > MODERATE_TOTAL:
         reasons.append("%d acne lesions" % total)
-    if c["inflammatory"] >= MODERATE_INFLAMMATORY and zones_with_inflammation >= 2:
-        reasons.append("%d inflamed lesions over %d zones" % (c["inflammatory"], zones_with_inflammation))
+    if c["inflammatory"] >= MODERATE_INFLAMMATORY:
+        reasons.append("%d inflamed lesions" % c["inflammatory"])
     if c["atrophic_scars"] >= SCARS_WITH_ACTIVE[0] and c["inflammatory"] >= SCARS_WITH_ACTIVE[1]:
         reasons.append("scarring with active inflammation")
     if reasons:

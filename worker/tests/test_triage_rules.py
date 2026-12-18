@@ -8,14 +8,16 @@ class Rules(unittest.TestCase):
         self.assertEqual(decide({"comedones": 3, "inflammatory": 2}, [])[0], "mild")
         self.assertEqual(decide({"comedones": 10, "inflammatory": 10}, [], 1)[0], "mild")
         self.assertEqual(decide({"comedones": 10, "inflammatory": 12}, [], 1)[0], "moderate")
-        self.assertEqual(decide({"comedones": 5, "inflammatory": 10}, [], 2)[0], "moderate")
+        self.assertEqual(decide({"comedones": 2, "inflammatory": 16}, [], 3)[0], "mild")
+        self.assertEqual(decide({"comedones": 2, "inflammatory": 17}, [], 3)[0], "moderate")
         self.assertEqual(decide({"comedones": 20, "inflammatory": 40}, [], 3)[0], "severe")
 
     def test_comedone_heavy_is_not_severe(self):
         self.assertEqual(decide({"comedones": 60, "inflammatory": 8}, [], 3)[0], "moderate")
 
     def test_scars_with_active_is_moderate_not_severe(self):
-        self.assertEqual(decide({"inflammatory": 6, "atrophic_scars": 5}, [], 1)[0], "moderate")
+        self.assertEqual(decide({"inflammatory": 6, "atrophic_scars": 5}, [], 1)[0], "mild")
+        self.assertEqual(decide({"inflammatory": 12, "atrophic_scars": 9}, [], 1)[0], "moderate")
 
     def test_red_flags(self):
         self.assertEqual(decide({"inflammatory": 2, "nodules": 1}, [])[0], "severe")
