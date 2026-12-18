@@ -126,6 +126,7 @@ export default function SkinAnalysis() {
 
       let imageAnalysis = null;
       let triageResult = null;
+      let agyAnswered = false;
 
       // Agy reader path: one queued scan returns both the image analysis and the triage tier.
       if (AGY_READER_ENABLED && images?.front?.url && !images.front.url.startsWith('data:')) {
@@ -147,12 +148,14 @@ export default function SkinAnalysis() {
           onProgress: setAnalysisProgress
         });
         if (agy) {
+          agyAnswered = true;
           imageAnalysis = agy.imageAnalysis;
           triageResult = agy.triageResult;
+          if (agy.unusable) console.warn('Photos not usable for skin reading:', agy.qualityNotes);
         }
       }
 
-      if (!imageAnalysis && images?.front?.data) {
+      if (!agyAnswered && !imageAnalysis && images?.front?.data) {
         setAnalysisProgress('AI scanning your photos...');
         try {
           const result = await base44.functions.invoke('analyze-skin', {

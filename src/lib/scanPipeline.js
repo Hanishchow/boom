@@ -46,8 +46,13 @@ export async function runAgyScan({ fileUris, context, onProgress }) {
 }
 
 // One Agy answer covers both what analyze-skin and triage-severity used to return.
+// Below this the reader could not judge the photos (blur, dark, not a face), so its
+// findings are not used and the user gets questionnaire-based results instead.
+export const MIN_USABLE_CONFIDENCE = 20;
+
 export function splitResult(r) {
-  const imageAnalysis = {
+  const unusable = (r.analysis_confidence ?? 0) < MIN_USABLE_CONFIDENCE;
+  const imageAnalysis = unusable ? null : {
     detected_concerns: r.detected_concerns || [],
     overall_skin_assessment: r.overall_skin_assessment || {},
     analysis_confidence: r.analysis_confidence ?? null,
@@ -63,5 +68,8 @@ export function splitResult(r) {
     confidence: t.confidence ?? 0,
     scan_date: new Date().toISOString()
   };
-  return { imageAnalysis, triageResult };
+  if (unusable) {
+    Object.assign(triageResult, { severity_tier: 'mild', lesion_estimate: 0, key_findings: [], affected_zones: [], confidence: 0 });
+  }
+  return { imageAnalysis, triageResult, unusable, qualityNotes: r.image_quality_notes ?? null };
 }
