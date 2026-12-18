@@ -49,7 +49,7 @@ def main(argv):
     if "--input-format" in argv:
         assert "-p" not in argv, "stream mode must not pass -p"
         conv = conv or str(uuid.uuid4())
-        note("stream start conv=%s" % conv)
+        note("stream start conv=%s%s" % (conv, " --conversation" if "--conversation" in argv else ""))
         state = {}
         for line in sys.stdin:
             ev = json.loads(line)

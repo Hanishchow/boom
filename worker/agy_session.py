@@ -26,14 +26,23 @@ class AgyError(RuntimeError):
     pass
 
 
-def _split(cmd):
-    return shlex.split(cmd, posix=(os.name != "nt")) if isinstance(cmd, str) else list(cmd)
+def _split(cmd, single_path=False):
+    """A JSON array ("[\"C:/Program Files/agy.exe\", \"--x\"]") is taken as-is. Otherwise AGY_BIN is
+    one executable path (spaces allowed) and AGY_ARGS is split POSIX-style."""
+    if not isinstance(cmd, str):
+        return list(cmd)
+    cmd = cmd.strip()
+    if cmd.startswith("["):
+        return [str(x) for x in json.loads(cmd)]
+    if single_path:
+        return [cmd.strip('"')]
+    return shlex.split(cmd)
 
 
 class AgySession:
     def __init__(self, agy_bin, workdir, seed_text, mode="stream", extra_args="",
                  rotate_after=50, rotate_hours=24.0, turn_timeout=60.0, json_schema_path=None):
-        self.agy = _split(agy_bin)
+        self.agy = _split(agy_bin, single_path=True)
         self.workdir = workdir
         self.seed_text = seed_text
         self.mode = mode
@@ -56,19 +65,18 @@ class AgySession:
         self._ensure_chat()
         try:
             reply = self._turn(prompt)
-        except AgyError as e:
-            if self.mode != "stream":
-                raise
-            log.warning("stream turn failed (%s); resuming the same chat once", e)
-            self._stop()
-            self._start_stream(resume=True)
-            try:
-                reply = self._turn(prompt)
-            except AgyError:
-                self._stop()  # never leave a half-answered turn in the pipe for the next scan
-                raise
+        except AgyError:
+            # The turn may or may not have landed in the chat, so never resend it there and never
+            # leave a half-answered turn in the pipe: drop this chat, the next scan starts a fresh one.
+            self._abandon_chat()
+            raise
         self.turns += 1
         return reply
+
+    def _abandon_chat(self):
+        self._stop()
+        self.conversation_id = None
+        self.turns = 0
 
     def correct(self, problem):
         """Ask the reader to fix its last answer (same chat)."""
@@ -77,7 +85,7 @@ class AgySession:
         try:
             return self._turn(msg)
         except AgyError:
-            self._stop()
+            self._abandon_chat()
             raise
 
     def meta(self):

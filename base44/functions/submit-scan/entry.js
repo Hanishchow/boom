@@ -25,6 +25,15 @@ export default async function(req) {
       uris[k] = v;
     }
 
+    // Only accept files this user can open: signing as the user (not the service role)
+    // fails for a private file that belongs to someone else. The worker later signs the
+    // same URIs with the service role, so this check is the ownership gate.
+    for (const uri of Object.values(uris)) {
+      const ok = await base44.integrations.Core.CreateFileSignedUrl({ file_uri: uri, expires_in: 60 })
+        .then((r) => !!r?.signed_url).catch(() => false);
+      if (!ok) return Response.json({ error: 'One of the photos could not be found. Please retake it.' }, { status: 400 });
+    }
+
     const dayStart = new Date(); dayStart.setUTCHours(0, 0, 0, 0);
     const dayIso = dayStart.toISOString();
     const mine = await base44.entities.ScanJob.filter({ created_by: user.email, created_date: { $gte: dayIso } });

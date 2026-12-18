@@ -31,6 +31,10 @@ export function fakeBase44({ user = { id: 'u1', email: 'a@x.com' } } = {}) {
     db,
     auth: { me: async () => { if (!user) { const e = new Error('no'); e.status = 401; throw e; } return user; } },
     entities: mk(user?.email),
+    integrations: { Core: { CreateFileSignedUrl: async ({ file_uri }) => {
+      if (String(file_uri).startsWith('others/')) throw new Error('forbidden');
+      return { signed_url: `https://signed.example/${file_uri}` };
+    } } },
     asServiceRole: {
       entities: mk(null),
       integrations: { Core: { CreateFileSignedUrl: async ({ file_uri }) => ({ signed_url: `https://signed.example/${file_uri}` }) } }

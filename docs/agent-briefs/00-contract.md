@@ -20,9 +20,16 @@ REPORT.md in your worktree: what changed, how you tested, open questions.
   -> 204 if none, else {scan_id, context, images:{front,right,left} as 5-minute signed URLs}. Marks running,
   claimed_at=now, attempts+=1. Jobs running > 3 min are re-queued (max 2 attempts, then failed).
 - POST scan-result (same HMAC) body {scan_id, ok:true, result} or {scan_id, ok:false, error}
-  Validates result against the schema. ok:false or invalid -> run Claude fallback inline, reader="claude-fallback".
+  Validates result against the schema. ok:false or invalid -> job failed; the BROWSER then runs the direct
+  analyze-skin + triage-severity path (it still holds the photos). A late valid answer for a job that
+  scan-status timed out is still stored (claim token is the authority).
 - GET/POST scan-status (user auth, owner only) {scan_id} -> {status, result?, reader?}
-- If a job stays queued > 45 s (worker offline), scan-status triggers the Claude fallback itself.
+- If a job stays queued > 45 s (worker offline) or running > 150 s after its claim, scan-status fails it
+  and the browser falls back.
+- Known limits (Base44 has no transactions): claim is confirmed by read-after-write, not compare-and-swap;
+  daily caps can be overrun by a few parallel submits. Fine for one worker; revisit before scaling out.
+- submit-scan signs each file URI as the user first; this relies on Base44 refusing to sign another
+  user's private file. Verify that once on the live app.
 
 ## Result schema
 { scan_id,

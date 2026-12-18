@@ -34,8 +34,11 @@ export default async function(req) {
     // Re-queue scans whose worker went quiet; fail them after MAX_ATTEMPTS.
     const running = await jobs.filter({ status: 'running' });
     const now = Date.now();
-    for (const j of running) {
-      if (j.claimed_at && now - Date.parse(j.claimed_at) > STALE_RUNNING_MS) {
+    for (const seen of running) {
+      if (seen.claimed_at && now - Date.parse(seen.claimed_at) > STALE_RUNNING_MS) {
+        // Re-read right before writing so a result that just landed is not overwritten.
+        const [j] = await jobs.filter({ id: seen.id }, null, 1);
+        if (!j || j.status !== 'running' || j.claim_token !== seen.claim_token) continue;
         if ((j.attempts || 0) >= MAX_ATTEMPTS) {
           await jobs.update(j.id, { status: 'failed', error: 'worker_timeout', finished_at: new Date().toISOString() });
         } else {
@@ -53,6 +56,10 @@ export default async function(req) {
       status: 'running', claim_token, worker_id: String(worker_id).slice(0, 60),
       claimed_at: new Date().toISOString(), attempts: (job.attempts || 0) + 1
     });
+    // Base44 has no compare-and-swap, so confirm the claim is ours before handing out
+    // photo links. If another worker overwrote it, the last writer keeps the job.
+    const [mine] = await jobs.filter({ id: job.id }, null, 1);
+    if (!mine || mine.claim_token !== claim_token) return new Response(null, { status: 204 });
 
     const images = {};
     const core = admin.integrations.Core;

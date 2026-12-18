@@ -86,7 +86,10 @@ export default async function(req) {
     const jobs = createClientFromRequest(req).asServiceRole.entities.ScanJob;
     const [job] = await jobs.filter({ scan_id }, '-created_date', 1);
     if (!job) return Response.json({ error: 'unknown scan' }, { status: 404 });
-    if (job.claim_token !== claim_token || job.status !== 'running') {
+    // The claim token is the authority. A job that status polling timed out while the
+    // reader was still working is still accepted, so a late good answer is not thrown away.
+    const lateButOurs = job.status === 'failed' && /^worker_(timeout|offline)$/.test(job.error || '');
+    if (job.claim_token !== claim_token || !(job.status === 'running' || lateButOurs)) {
       return Response.json({ error: 'stale claim' }, { status: 409 });
     }
 

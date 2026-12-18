@@ -133,3 +133,29 @@ Deno.test('save-scan ignores a client-supplied profile_id', async () => {
   assertEquals(b.db.ProductRecommendation[0].profile_id, res.profileId);
   assertEquals(b.db.AnalysisHistory[0].profile_id, res.profileId);
 });
+
+Deno.test('submit-scan refuses photos the caller cannot open', async () => {
+  globalThis.__base44 = fakeBase44();
+  const res = await submitScan(userReq({ file_uris: { front: 'others/their-face.jpg' } }));
+  assertEquals(res.status, 400);
+});
+
+Deno.test('running timeout counts from the claim, not from submission', async () => {
+  const b = fakeBase44(); globalThis.__base44 = b;
+  const sub = await (await submitScan(userReq({ file_uris: { front: 'f1' } }))).json();
+  b.db.ScanJob[0].created_date = new Date(Date.now() - 40000).toISOString();
+  await scanClaim(await signed({ worker_id: 'w1' }));
+  b.db.ScanJob[0].created_date = new Date(Date.now() - 200000).toISOString();
+  const st = await (await scanStatus(userReq({ scan_id: sub.scan_id }))).json();
+  assertEquals(st.status, 'running');
+});
+
+Deno.test('a late but valid answer after a status timeout is still stored', async () => {
+  const b = fakeBase44(); globalThis.__base44 = b;
+  const sub = await (await submitScan(userReq({ file_uris: { front: 'f1' } }))).json();
+  const claim = await (await scanClaim(await signed({ worker_id: 'w1' }))).json();
+  b.db.ScanJob[0].claimed_at = new Date(Date.now() - 200000).toISOString();
+  assertEquals((await (await scanStatus(userReq({ scan_id: sub.scan_id }))).json()).status, 'failed');
+  const res = await scanResult(await signed({ scan_id: claim.scan_id, claim_token: claim.claim_token, ok: true, result: goodResult(claim.scan_id) }));
+  assertEquals((await res.json()).status, 'done');
+});

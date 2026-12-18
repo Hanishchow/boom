@@ -37,7 +37,7 @@ class WorkerEndToEnd(unittest.TestCase):
         self.env = {
             "CELURE_FUNCTIONS_URL": "http://127.0.0.1:%d/functions/{name}" % self.state.port,
             "CELURE_WORKER_SECRET": SECRET,
-            "AGY_BIN": "%s %s" % (sys.executable, os.path.join(HERE, "fake_agy.py")),
+            "AGY_BIN": json.dumps([sys.executable, os.path.join(HERE, "fake_agy.py")]),
             "CELURE_AGY_WORKDIR": os.path.join(self.tmp, "ws"),
             "CELURE_POLL_SECONDS": "0.05",
             "CELURE_TURN_TIMEOUT": "5",
@@ -88,13 +88,27 @@ class WorkerEndToEnd(unittest.TestCase):
         self.run_worker(1, {"FAKE_AGY": "bad_then_good"})
         self.assertEqual(self.state.jobs[0]["status"], "done")
 
-    def test_crashed_process_resumes_same_chat(self):
+    def test_process_that_dies_between_scans_is_resumed_in_the_same_chat(self):
         self.queue(2)
         self.run_worker(2, {"FAKE_AGY": "crash_after_first"})
         self.assertEqual([j["status"] for j in self.state.jobs], ["done", "done"])
         log = open(self.log).read()
         self.assertIn("crash", log)
+        self.assertIn("--conversation", log)
         self.assertEqual(len({j["reader_meta"]["conversation_id"] for j in self.state.jobs}), 1)
+
+    def test_after_a_timeout_the_next_scan_starts_a_fresh_chat(self):
+        self.queue(1)
+        self.run_worker(1, {"FAKE_AGY": "slow", "CELURE_TURN_TIMEOUT": "1"})
+        self.queue(1)
+        self.run_worker(1)
+        self.assertEqual(self.state.jobs[1]["status"], "done")
+        self.assertEqual(self.state.jobs[1]["result"]["scan_id"], self.state.jobs[1]["scan_id"])
+
+    def test_windows_style_paths_with_spaces(self):
+        from agy_session import _split
+        self.assertEqual(_split('"C:\\Program Files\\agy\\agy.exe"', single_path=True), ["C:\\Program Files\\agy\\agy.exe"])
+        self.assertEqual(_split('["a b.exe", "--x"]'), ["a b.exe", "--x"])
 
     def test_timeout_fails_the_scan_and_cleans_up(self):
         self.queue(1)
