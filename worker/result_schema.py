@@ -69,6 +69,16 @@ def validate(r, scan_id):
                 return "spot x and y must be percentages 0-100 of the image width and height"
             if sp.get("severity") is not None and not _is_int(sp["severity"], 1, 3):
                 return "spot severity must be 1, 2 or 3"
+    lc = r.get("lesion_counts")
+    if lc is not None:
+        if not isinstance(lc, dict):
+            return "lesion_counts must be an object"
+        for k in ("comedones", "inflammatory", "nodules", "atrophic_scars", "zones_with_inflammation"):
+            if lc.get(k) is not None and not _is_int(lc[k], 0, 2000):
+                return "lesion_counts.%s must be a non-negative integer" % k
+    rf = r.get("red_flags")
+    if rf is not None and (not isinstance(rf, list) or not all(isinstance(x, str) for x in rf)):
+        return "red_flags must be a list of strings"
     fz = r.get("fitzpatrick")
     if fz is not None and not _is_int(fz, 1, 6):
         return "fitzpatrick must be an integer 1-6 or null"

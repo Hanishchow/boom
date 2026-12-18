@@ -22,6 +22,7 @@ sys.path.insert(0, HERE)
 from agy_session import AgyError, AgySession  # noqa: E402
 from result_schema import extract_json, validate  # noqa: E402
 import shadow  # noqa: E402
+from triage_rules import enforce  # noqa: E402
 
 log = logging.getLogger("celure.worker")
 
@@ -142,6 +143,8 @@ def read_answer(text, structured, scan_id):
     if isinstance(obj, dict) and "scan_id" not in obj:
         obj["scan_id"] = scan_id
     problem = validate(obj, scan_id)
+    if problem is None:
+        obj = enforce(obj)  # the tier comes from the counts, not from the reader's wording
     return (obj, None) if problem is None else (None, problem)
 
 

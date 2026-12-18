@@ -63,7 +63,7 @@ def load_gt_dots(task_files):
                 if not labels or "x" not in v:
                     continue
                 x, y = v["x"], v["y"]
-                if "width" in v:
+                if "rectanglelabels" in v and "height" in v:
                     x, y = x + v["width"] / 2, y + v["height"] / 2
                 regions.append({"label": labels[0], "x": x, "y": y})
             gt[img] = regions
@@ -156,9 +156,9 @@ def main():
     for (g, r), e, o in zip(rows, exp, got):
         if e != o:
             t = r["result"]["triage"]
-            print("- %s grade %d: agy %s, lesions %s, conf %s. %s" % (
-                r["image"], g, t["severity_tier"], t.get("lesion_estimate"), r["result"].get("analysis_confidence"),
-                "; ".join(t.get("key_findings") or [])[:200]))
+            print("- %s grade %d: final %s (reader said %s), counts %s, flags %s, why: %s" % (
+                r["image"], g, t["severity_tier"], t.get("reader_tier"), r["result"].get("lesion_counts"),
+                r["result"].get("red_flags"), "; ".join(t.get("tier_reasons") or [])[:200]))
 
 
 if __name__ == "__main__":
