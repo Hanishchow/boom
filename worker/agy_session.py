@@ -116,7 +116,8 @@ class AgySession:
         log.info("new chat %s (mode=%s)", self.conversation_id, self.mode)
 
     def _start_stream(self, resume):
-        cmd = self.agy + ["-p", "--input-format", "stream-json", "--output-format", "stream-json"] + self.extra
+        # No -p here: in stream mode agy reads every prompt from stdin (a -p prompt would be dropped).
+        cmd = self.agy + ["--input-format", "stream-json", "--output-format", "stream-json"] + self.extra
         if resume and self.conversation_id:
             cmd += ["--conversation", self.conversation_id]
         log.info("starting agy stream process%s", " (resume)" if resume else "")

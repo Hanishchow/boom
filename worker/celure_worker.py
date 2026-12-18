@@ -183,6 +183,9 @@ def process(cfg, session, job):
         return post_result(cfg, job, False, error="worker: %s" % type(e).__name__, meta=session.meta())
     finally:
         shutil.rmtree(scan_dir, ignore_errors=True)  # photos never stay on disk
+        if os.path.isdir(scan_dir):  # Windows can hold a handle briefly
+            time.sleep(0.5)
+            shutil.rmtree(scan_dir, ignore_errors=True)
 
 
 def main(argv=None):
