@@ -1,0 +1,47 @@
+{
+  "name": "ScanJob",
+  "type": "object",
+  "properties": {
+    "scan_id": { "type": "string", "description": "Random id shown to the reader instead of any user identity" },
+    "status": { "type": "string", "enum": ["queued", "running", "done", "failed"], "default": "queued" },
+    "file_uris": {
+      "type": "object",
+      "description": "Private file URIs of the selfies",
+      "properties": {
+        "front": { "type": "string" },
+        "right": { "type": "string" },
+        "left": { "type": "string" }
+      }
+    },
+    "context": {
+      "type": "object",
+      "description": "Non-identifying scan context: gender, skin_concerns, aqi_index, pm25, pm10, no2"
+    },
+    "claim_token": { "type": "string" },
+    "worker_id": { "type": "string" },
+    "claimed_at": { "type": "string" },
+    "finished_at": { "type": "string" },
+    "attempts": { "type": "number", "default": 0 },
+    "error": { "type": "string" },
+    "reader": { "type": "string", "description": "agy, or the model that produced the result" },
+    "reader_meta": { "type": "object", "description": "conversation id, latency, shadow model notes" },
+    "result": { "type": "object", "description": "Validated scan result (see docs/agent-briefs/result.schema.json)" }
+  },
+  "required": ["scan_id", "status"],
+  "rls": {
+    "create": { "created_by": "{{user.email}}" },
+    "read": {
+      "$or": [
+        { "created_by": "{{user.email}}" },
+        { "user_condition": { "role": "admin" } }
+      ]
+    },
+    "update": { "user_condition": { "role": "admin" } },
+    "delete": {
+      "$or": [
+        { "created_by": "{{user.email}}" },
+        { "user_condition": { "role": "admin" } }
+      ]
+    }
+  }
+}

@@ -1,0 +1,1 @@
+{ "imports": { "npm:@base44/sdk": "./base44_stub.js" } }

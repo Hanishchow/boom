@@ -13,6 +13,14 @@ function validateProfile(p) {
   return errs;
 }
 
+// Keys the client may never set: ownership and linkage are decided here.
+const PROTECTED_KEYS = ['id', 'profile_id', 'created_by', 'created_by_id', 'created_date', 'updated_date'];
+function clean(obj) {
+  const out = { ...(obj || {}) };
+  for (const k of PROTECTED_KEYS) delete out[k];
+  return out;
+}
+
 export default async function(req) {
   try {
     const base44 = createClientFromRequest(req);
@@ -27,22 +35,22 @@ export default async function(req) {
     const errs = validateProfile(profileData);
     if (errs.length) return Response.json({ error: errs.join('; ') }, { status: 400 });
 
-    const savedProfile = await base44.entities.SkinProfile.create(profileData);
+    const savedProfile = await base44.entities.SkinProfile.create(clean(profileData));
 
     if (routine) {
       await base44.entities.SkincareRoutine.create({
-        profile_id: savedProfile.id,
-        ...routine,
-        generated_date: routine.generated_date || new Date().toISOString().split('T')[0]
+        ...clean(routine),
+        generated_date: routine.generated_date || new Date().toISOString().split('T')[0],
+        profile_id: savedProfile.id
       });
     }
 
     for (const product of products) {
-      await base44.entities.ProductRecommendation.create({ profile_id: savedProfile.id, ...product });
+      await base44.entities.ProductRecommendation.create({ ...clean(product), profile_id: savedProfile.id });
     }
 
     if (historyData) {
-      await base44.entities.AnalysisHistory.create({ profile_id: savedProfile.id, ...historyData });
+      await base44.entities.AnalysisHistory.create({ ...clean(historyData), profile_id: savedProfile.id });
     }
 
     return Response.json({ profileId: savedProfile.id });
