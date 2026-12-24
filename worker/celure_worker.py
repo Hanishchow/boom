@@ -44,7 +44,7 @@ class Config:
         self.schema = env.get("CELURE_SCHEMA", os.path.join(HERE, "result.schema.json"))
         self.poll_seconds = float(env.get("CELURE_POLL_SECONDS", "2"))
         self.turn_timeout = float(env.get("CELURE_TURN_TIMEOUT", "60"))
-        self.rotate_after = int(env.get("CELURE_ROTATE_AFTER", "50"))
+        self.rotate_after = int(env.get("CELURE_ROTATE_AFTER", "10"))
         self.rotate_hours = float(env.get("CELURE_ROTATE_HOURS", "24"))
 
     def check(self):

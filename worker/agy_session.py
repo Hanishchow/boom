@@ -43,7 +43,7 @@ def _split(cmd, single_path=False):
 
 class AgySession:
     def __init__(self, agy_bin, workdir, seed_text, mode="stream", extra_args="",
-                 rotate_after=50, rotate_hours=24.0, turn_timeout=60.0, json_schema_path=None):
+                 rotate_after=10, rotate_hours=24.0, turn_timeout=60.0, json_schema_path=None):
         self.agy = _split(agy_bin, single_path=True)
         self.workdir = workdir
         self.seed_text = seed_text
