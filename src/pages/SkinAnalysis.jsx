@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { createPageUrl } from '@/utils';
 import { base44 } from '@/api/base44Client';
+import { AGY_READER_ENABLED, runAgyScan } from '@/lib/scanPipeline';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Loader2, Sparkles } from 'lucide-react';
 
@@ -124,7 +125,37 @@ export default function SkinAnalysis() {
       const questionnaireAnalysis = analyzeQuestionnaire(qData);
 
       let imageAnalysis = null;
-      if (images?.front?.data) {
+      let triageResult = null;
+      let agyAnswered = false;
+
+      // Agy reader path: one queued scan returns both the image analysis and the triage tier.
+      if (AGY_READER_ENABLED && images?.front?.url && !images.front.url.startsWith('data:')) {
+        setAnalysisProgress('AI scanning your photos...');
+        const agy = await runAgyScan({
+          fileUris: {
+            front: images.front.url,
+            right: images.right?.url?.startsWith('data:') ? null : (images.right?.url || null),
+            left: images.left?.url?.startsWith('data:') ? null : (images.left?.url || null)
+          },
+          context: {
+            gender: qData.gender || null,
+            skin_concerns: qData.concerns || [],
+            aqi_index: aqiData?.aqi_index ?? null,
+            pm25: aqiData?.pm25 ?? null,
+            pm10: aqiData?.pm10 ?? null,
+            no2: aqiData?.no2 ?? null
+          },
+          onProgress: setAnalysisProgress
+        });
+        if (agy) {
+          agyAnswered = true;
+          imageAnalysis = agy.imageAnalysis;
+          triageResult = agy.triageResult;
+          if (agy.unusable) console.warn('Photos not usable for skin reading:', agy.qualityNotes);
+        }
+      }
+
+      if (!agyAnswered && !imageAnalysis && images?.front?.data) {
         setAnalysisProgress('AI scanning your photos...');
         try {
           const result = await base44.functions.invoke('analyze-skin', {
@@ -141,16 +172,16 @@ export default function SkinAnalysis() {
             pm10: aqiData?.pm10 ?? null,
             no2: aqiData?.no2 ?? null,
           });
-          imageAnalysis = result?.detected_concerns ? result : null;
+          const analysis = result?.data ?? result;
+          imageAnalysis = analysis?.detected_concerns ? analysis : null;
         } catch (invokeErr) {
           console.error('Claude analysis failed, falling back to questionnaire-only:', invokeErr);
           imageAnalysis = null;
         }
       }
 
-      setAnalysisProgress('Assessing acne severity...');
-      let triageResult;
-      try {
+      if (!triageResult) try {
+        setAnalysisProgress('Assessing acne severity...');
         let signedFrontUrl = null;
         if (frontImageUrl) {
           try {

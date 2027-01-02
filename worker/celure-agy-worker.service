@@ -1,0 +1,16 @@
+[Unit]
+Description=Celure Agy scan worker
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/celure-build/boom/worker
+EnvironmentFile=%h/.config/celure-worker.env
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=/usr/bin/python3 %h/celure-build/boom/worker/celure_worker.py
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target

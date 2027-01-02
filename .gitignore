@@ -39,3 +39,7 @@ __pycache__/
 *.xlsm
 pipeline/reports/
 base44/.app.jsonc
+worker/agy-workspace/
+worker/**/__pycache__/
+worker/shadow.log
+deno.lock

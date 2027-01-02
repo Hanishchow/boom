@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": ["scan_id", "detected_concerns", "overall_skin_assessment", "analysis_confidence", "triage"],
+  "additionalProperties": false,
+  "properties": {
+    "scan_id": {"type": "string"},
+    "detected_concerns": {"type": "array", "items": {"type": "object", "additionalProperties": false,
+      "required": ["concern", "confidence", "severity"],
+      "properties": {
+        "concern": {"enum": ["acne","pigmentation","redness","texture","oiliness","dryness","enlarged_pores","fine_lines"]},
+        "confidence": {"type": "integer", "minimum": 0, "maximum": 100},
+        "severity": {"enum": ["mild","moderate","severe"]},
+        "location": {"type": "string", "maxLength": 100},
+        "notes": {"type": "string", "maxLength": 200}}}},
+    "overall_skin_assessment": {"type": "object", "additionalProperties": false,
+      "required": ["estimated_skin_type","overall_condition","hydration_level"],
+      "properties": {
+        "estimated_skin_type": {"enum": ["dry","oily","combination","normal","sensitive"]},
+        "overall_condition": {"enum": ["healthy","minor_concerns","needs_attention"]},
+        "hydration_level": {"enum": ["dehydrated","adequate","well_hydrated"]}}},
+    "analysis_confidence": {"type": "integer", "minimum": 0, "maximum": 100},
+    "image_quality_notes": {"type": ["string","null"]},
+    "triage": {"type": "object", "additionalProperties": false, "required": ["severity_tier"],
+      "properties": {
+        "severity_tier": {"enum": ["mild","moderate","severe"]},
+        "lesion_estimate": {"type": "integer", "minimum": 0},
+        "key_findings": {"type": "array", "items": {"type": "string"}},
+        "affected_zones": {"type": "array", "items": {"type": "string"}},
+        "topics_to_discuss": {"type": "array", "items": {"type": "string"}},
+        "confidence": {"type": "number", "minimum": 0, "maximum": 100}}}
+  }
+}
